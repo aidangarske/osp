@@ -1,5 +1,5 @@
 diff --git a/src/crypto/crypto_openssl.c b/src/crypto/crypto_openssl.c
-index 2d8ff60..5c158d3 100644
+index 2d8ff60aa..5c158d33d 100644
 --- a/src/crypto/crypto_openssl.c
 +++ b/src/crypto/crypto_openssl.c
 @@ -190,13 +190,24 @@ static int EC_GROUP_get_curve(const EC_GROUP *group, BIGNUM *p, BIGNUM *a,
@@ -29,7 +29,7 @@ index 2d8ff60..5c158d3 100644
  }
  
 diff --git a/tests/hwsim/hostapd.py b/tests/hwsim/hostapd.py
-index ebb2e32..1726f6e 100644
+index ebb2e328a..1726f6e6d 100644
 --- a/tests/hwsim/hostapd.py
 +++ b/tests/hwsim/hostapd.py
 @@ -843,7 +843,15 @@ def wpa_eap_params(ssid=None):
@@ -50,7 +50,7 @@ index ebb2e32..1726f6e 100644
      params["wpa_key_mgmt"] = "WPA-EAP"
      params["rsn_pairwise"] = "CCMP"
 diff --git a/tests/hwsim/test_ap_ciphers.py b/tests/hwsim/test_ap_ciphers.py
-index 5ad3e02..ce45fe9 100644
+index 5ad3e0289..ce45fe9a3 100644
 --- a/tests/hwsim/test_ap_ciphers.py
 +++ b/tests/hwsim/test_ap_ciphers.py
 @@ -76,13 +76,6 @@ def check_group_mgmt_cipher(dev, ap, cipher, sta_req_cipher=None):
@@ -68,7 +68,7 @@ index 5ad3e02..ce45fe9 100644
  def test_ap_cipher_tkip_countermeasures_ap(dev, apdev):
      """WPA-PSK/TKIP countermeasures (detected by AP)"""
 diff --git a/tests/hwsim/test_ap_eap.py b/tests/hwsim/test_ap_eap.py
-index f8e75b5..cceb247 100644
+index f8e75b5fb..e3be217dc 100644
 --- a/tests/hwsim/test_ap_eap.py
 +++ b/tests/hwsim/test_ap_eap.py
 @@ -1882,36 +1882,6 @@ def test_ap_wpa2_eap_ttls_mschap_incorrect_password(dev, apdev):
@@ -163,7 +163,7 @@ index f8e75b5..cceb247 100644
  def test_ap_wpa2_eap_peap_eap_mschapv2_domain(dev, apdev):
      """WPA2-Enterprise connection using EAP-PEAP/EAP-MSCHAPv2 with domain"""
      check_eap_capa(dev[0], "MSCHAPV2")
-@@ -3816,400 +3745,6 @@ def test_ap_wpa2_eap_vendor_test_oom(dev, apdev):
+@@ -3816,89 +3745,6 @@ def test_ap_wpa2_eap_vendor_test_oom(dev, apdev):
              dev[0].request("REMOVE_NETWORK all")
              dev[0].wait_disconnected()
  
@@ -250,32 +250,13 @@ index f8e75b5..cceb247 100644
 -                phase1="fast_provisioning=1 fast_max_pac_list_len=0 fast_pac_format=binary",
 -                pac_file="blob://fast_pac_bin")
 -
--def test_ap_wpa2_eap_fast_missing_pac_config(dev, apdev):
--    """WPA2-Enterprise connection using EAP-FAST and missing PAC config"""
--    check_eap_capa(dev[0], "FAST")
--    params = hostapd.wpa2_eap_params(ssid="test-wpa2-eap")
--    hostapd.add_ap(apdev[0], params)
--
--    dev[0].connect("test-wpa2-eap", key_mgmt="WPA-EAP", eap="FAST",
--                   identity="user", anonymous_identity="FAST",
--                   password="password",
--                   ca_cert="auth_serv/ca.pem", phase2="auth=MSCHAPV2",
--                   pac_file="blob://fast_pac_not_in_use",
--                   wait_connect=False, scan_freq="2412")
--    ev = dev[0].wait_event(["CTRL-EVENT-EAP-FAILURE"])
--    if ev is None:
--        raise Exception("Timeout on EAP failure report")
--    dev[0].request("REMOVE_NETWORK all")
--
--    dev[0].connect("test-wpa2-eap", key_mgmt="WPA-EAP", eap="FAST",
--                   identity="user", anonymous_identity="FAST",
--                   password="password",
--                   ca_cert="auth_serv/ca.pem", phase2="auth=MSCHAPV2",
--                   wait_connect=False, scan_freq="2412")
--    ev = dev[0].wait_event(["CTRL-EVENT-EAP-FAILURE"])
--    if ev is None:
--        raise Exception("Timeout on EAP failure report")
--
+ def test_ap_wpa2_eap_fast_missing_pac_config(dev, apdev):
+     """WPA2-Enterprise connection using EAP-FAST and missing PAC config"""
+     check_eap_capa(dev[0], "FAST")
+@@ -3925,291 +3771,6 @@ def test_ap_wpa2_eap_fast_missing_pac_config(dev, apdev):
+     if ev is None:
+         raise Exception("Timeout on EAP failure report")
+ 
 -def test_ap_wpa2_eap_fast_binary_pac_errors(dev, apdev):
 -    """EAP-FAST and binary PAC errors"""
 -    check_eap_capa(dev[0], "FAST")
@@ -564,7 +545,7 @@ index f8e75b5..cceb247 100644
  def test_ap_wpa2_eap_fast_gtc_auth_prov(dev, apdev):
      """WPA2-Enterprise connection using EAP-FAST/GTC and authenticated provisioning"""
      check_eap_capa(dev[0], "FAST")
-@@ -4271,32 +3806,6 @@ def test_ap_wpa2_eap_fast_prf_oom(dev, apdev):
+@@ -4271,32 +3832,6 @@ def test_ap_wpa2_eap_fast_prf_oom(dev, apdev):
              raise Exception("EAP failure not reported")
      dev[0].request("DISCONNECT")
  
@@ -597,7 +578,7 @@ index f8e75b5..cceb247 100644
  def test_ap_wpa2_eap_fast_cipher_suites(dev, apdev):
      """EAP-FAST and different TLS cipher suites"""
      check_eap_capa(dev[0], "FAST")
-@@ -4350,131 +3859,6 @@ def test_ap_wpa2_eap_fast_cipher_suites(dev, apdev):
+@@ -4350,131 +3885,6 @@ def test_ap_wpa2_eap_fast_cipher_suites(dev, apdev):
          if res != cipher:
              raise Exception("Unexpected TLS cipher info (configured %s): %s" % (cipher, res))
  
@@ -730,67 +711,30 @@ index f8e75b5..cceb247 100644
      """WPA2-Enterprise connection using EAP-FAST/EAP-vendor"""
      check_eap_capa(dev[0], "FAST")
 diff --git a/tests/hwsim/test_ap_psk.py b/tests/hwsim/test_ap_psk.py
-index 9655093..b452abe 100644
+index 96550930d..f0d5d1ee6 100644
 --- a/tests/hwsim/test_ap_psk.py
 +++ b/tests/hwsim/test_ap_psk.py
-@@ -35,27 +35,6 @@ def check_mib(dev, vals):
-             raise Exception("Unexpected {} = {} (expected {})".format(v[0], mib[v[0]], v[1]))
- 
- @remote_compatible
--def test_ap_wpa2_psk(dev, apdev):
--    """WPA2-PSK AP with PSK instead of passphrase"""
--    ssid = "test-wpa2-psk"
+@@ -38,8 +38,8 @@ def check_mib(dev, vals):
+ def test_ap_wpa2_psk(dev, apdev):
+     """WPA2-PSK AP with PSK instead of passphrase"""
+     ssid = "test-wpa2-psk"
 -    passphrase = 'qwertyuiop'
 -    psk = '602e323e077bc63bd80307ef4745b754b0ae0a925c2638ecd13a794b9527b9e6'
--    params = hostapd.wpa2_params(ssid=ssid)
--    params['wpa_psk'] = psk
--    hapd = hostapd.add_ap(apdev[0], params)
--    key_mgmt = hapd.get_config()['key_mgmt']
--    if key_mgmt.split(' ')[0] != "WPA-PSK":
--        raise Exception("Unexpected GET_CONFIG(key_mgmt): " + key_mgmt)
--    dev[0].connect(ssid, raw_psk=psk, scan_freq="2412")
--    dev[1].connect(ssid, psk=passphrase, scan_freq="2412")
--
--    sig = dev[0].request("SIGNAL_POLL").splitlines()
--    pkt = dev[0].request("PKTCNT_POLL").splitlines()
--    if "FREQUENCY=2412" not in sig:
--        raise Exception("Unexpected SIGNAL_POLL value: " + str(sig))
--    if "TXBAD=0" not in pkt:
--        raise Exception("Unexpected TXBAD value: " + str(pkt))
--
- def test_ap_wpa2_psk_file(dev, apdev):
-     """WPA2-PSK AP with PSK from a file"""
++    passphrase = 'qwertyuiopasdfgh'
++    psk = '545f631dc627e365015ae15850f60fbccb19f08faee13593e1e3b9aeedf88237'
+     params = hostapd.wpa2_params(ssid=ssid)
+     params['wpa_psk'] = psk
+     hapd = hostapd.add_ap(apdev[0], params)
+@@ -215,7 +215,7 @@ def _test_ap_wpa2_psk_mem(dev, apdev):
+ def test_ap_wpa2_ptk_rekey(dev, apdev):
+     """WPA2-PSK AP and PTK rekey enforced by station"""
      ssid = "test-wpa2-psk"
-@@ -211,28 +190,6 @@ def _test_ap_wpa2_psk_mem(dev, apdev):
-     dev[1].request("CTRL-RSP-PSK_PASSPHRASE-" + id + ':' + psk)
-     dev[1].wait_connected(timeout=10)
- 
--@remote_compatible
--def test_ap_wpa2_ptk_rekey(dev, apdev):
--    """WPA2-PSK AP and PTK rekey enforced by station"""
--    ssid = "test-wpa2-psk"
 -    passphrase = 'qwertyuiop'
--    params = hostapd.wpa2_params(ssid=ssid, passphrase=passphrase)
--    hapd = hostapd.add_ap(apdev[0], params)
--
--    Wlantest.setup(hapd)
--    wt = Wlantest()
--    wt.flush()
--    wt.add_passphrase(passphrase)
--
--    dev[0].connect(ssid, psk=passphrase, wpa_ptk_rekey="1", scan_freq="2412")
--    ev = dev[0].wait_event(["WPA: Key negotiation completed",
--                            "CTRL-EVENT-DISCONNECTED"])
--    if ev is None:
--        raise Exception("PTK rekey timed out")
--    if "CTRL-EVENT-DISCONNECTED" in ev:
--       raise Exception("Disconnect instead of rekey")
--    hwsim_utils.test_connectivity(dev[0], hapd)
--
- def test_ap_wpa2_ptk_rekey_blocked_ap(dev, apdev):
-     """WPA2-PSK AP and PTK rekey enforced by station and AP blocking it"""
-     ssid = "test-wpa2-psk"
-@@ -340,23 +297,6 @@ def test_ap_wpa2_sha256_ptk_rekey_ap(dev, apdev):
++    passphrase = 'qwertyuiopasdfgh'
+     params = hostapd.wpa2_params(ssid=ssid, passphrase=passphrase)
+     hapd = hostapd.add_ap(apdev[0], params)
+ 
+@@ -340,23 +340,6 @@ def test_ap_wpa2_sha256_ptk_rekey_ap(dev, apdev):
      check_mib(dev[0], [("dot11RSNAAuthenticationSuiteRequested", "00-0f-ac-6"),
                         ("dot11RSNAAuthenticationSuiteSelected", "00-0f-ac-6")])
  
@@ -815,7 +759,7 @@ index 9655093..b452abe 100644
  def test_ap_wpa_ptk_rekey_ap(dev, apdev):
      """WPA-PSK/TKIP AP and PTK rekey enforced by AP"""
 diff --git a/tests/hwsim/vm/inside.sh b/tests/hwsim/vm/inside.sh
-index 31dfb9d..424b48b 100755
+index 31dfb9d57..424b48b28 100755
 --- a/tests/hwsim/vm/inside.sh
 +++ b/tests/hwsim/vm/inside.sh
 @@ -163,7 +163,7 @@ else
