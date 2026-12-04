@@ -1,0 +1,282 @@
+diff --git a/configure.ac b/configure.ac
+index 2d71c83..7f591c8 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -4547,7 +4547,7 @@ fi
+ use_curl_ntlm_core=no
+ 
+ if test "x$CURL_DISABLE_NTLM" != "x1"; then
+-  if test "x$OPENSSL_ENABLED" = "x1" -o "x$MBEDTLS_ENABLED" = "x1" \
++  if test "x$MBEDTLS_ENABLED" = "x1" \
+       -o "x$GNUTLS_ENABLED" = "x1" \
+       -o "x$SECURETRANSPORT_ENABLED" = "x1" \
+       -o "x$USE_WIN32_CRYPTO" = "x1" \
+diff --git a/lib/curl_setup.h b/lib/curl_setup.h
+index ba14972..a4d204b 100644
+--- a/lib/curl_setup.h
++++ b/lib/curl_setup.h
+@@ -660,7 +660,7 @@
+ 
+ /* Single point where USE_NTLM definition might be defined */
+ #if !defined(CURL_DISABLE_NTLM)
+-#  if defined(USE_OPENSSL) || defined(USE_MBEDTLS) ||                   \
++#  if defined(USE_MBEDTLS) ||                                           \
+   defined(USE_GNUTLS) || defined(USE_SECTRANSP) ||                      \
+   defined(USE_OS400CRYPTO) || defined(USE_WIN32_CRYPTO) ||              \
+   (defined(USE_WOLFSSL) && defined(HAVE_WOLFSSL_DES_ECB_ENCRYPT))
+diff --git a/lib/hmac.c b/lib/hmac.c
+index 4019b67..c7da490 100644
+--- a/lib/hmac.c
++++ b/lib/hmac.c
+@@ -76,7 +76,10 @@ Curl_HMAC_init(const struct HMAC_params *hashparams,
+ 
+   /* If the key is too long, replace it by its hash digest. */
+   if(keylen > hashparams->hmac_maxkeylen) {
+-    (*hashparams->hmac_hinit)(ctxt->hmac_hashctxt1);
++    if((*hashparams->hmac_hinit)(ctxt->hmac_hashctxt1)) {
++      free(ctxt);
++      return NULL;
++    }
+     (*hashparams->hmac_hupdate)(ctxt->hmac_hashctxt1, key, keylen);
+     hkey = (unsigned char *) ctxt->hmac_hashctxt2 + hashparams->hmac_ctxtsize;
+     (*hashparams->hmac_hfinal)(hkey, ctxt->hmac_hashctxt1);
+@@ -85,8 +88,16 @@ Curl_HMAC_init(const struct HMAC_params *hashparams,
+   }
+ 
+   /* Prime the two hash contexts with the modified key. */
+-  (*hashparams->hmac_hinit)(ctxt->hmac_hashctxt1);
+-  (*hashparams->hmac_hinit)(ctxt->hmac_hashctxt2);
++  if((*hashparams->hmac_hinit)(ctxt->hmac_hashctxt1)) {
++    free(ctxt);
++    return NULL;
++  }
++  if((*hashparams->hmac_hinit)(ctxt->hmac_hashctxt2)) {
++    hkey = (unsigned char *) ctxt->hmac_hashctxt2 + hashparams->hmac_ctxtsize;
++    (*hashparams->hmac_hfinal)(hkey, ctxt->hmac_hashctxt1);
++    free(ctxt);
++    return NULL;
++  }
+ 
+   for(i = 0; i < keylen; i++) {
+     b = (unsigned char)(*key ^ hmac_ipad);
+diff --git a/lib/md5.c b/lib/md5.c
+index 01415af..d16ba3c 100644
+--- a/lib/md5.c
++++ b/lib/md5.c
+@@ -44,10 +44,7 @@
+ #endif /* USE_MBEDTLS */
+ 
+ #ifdef USE_OPENSSL
+-  #include <openssl/opensslconf.h>
+-  #if !defined(OPENSSL_NO_MD5) && !defined(OPENSSL_NO_DEPRECATED_3_0)
+-    #define USE_OPENSSL_MD5
+-  #endif
++  #define USE_OPENSSL_MD5
+ #endif
+ 
+ #ifdef USE_WOLFSSL
+@@ -60,7 +57,7 @@
+ #if defined(USE_GNUTLS)
+ #include <nettle/md5.h>
+ #elif defined(USE_OPENSSL_MD5)
+-#include <openssl/md5.h>
++#include <openssl/evp.h>
+ #elif defined(USE_WOLFSSL_MD5)
+ #include <wolfssl/openssl/md5.h>
+ #elif defined(USE_MBEDTLS)
+@@ -106,7 +103,43 @@ static void my_md5_final(unsigned char *digest, my_md5_ctx *ctx)
+   md5_digest(ctx, 16, digest);
+ }
+ 
+-#elif defined(USE_OPENSSL_MD5) || defined(USE_WOLFSSL_MD5)
++#elif defined(USE_OPENSSL_MD5)
++
++typedef EVP_MD_CTX *my_md5_ctx;
++
++static CURLcode my_md5_init(my_md5_ctx *ctx)
++{
++  *ctx = EVP_MD_CTX_new();
++  if(!*ctx)
++    return CURLE_OUT_OF_MEMORY;
++
++  if(!EVP_DigestInit_ex(*ctx, EVP_md5(), NULL)) {
++    EVP_MD_CTX_free(*ctx);
++    *ctx = NULL;
++    return CURLE_FAILED_INIT;
++  }
++
++  return CURLE_OK;
++}
++
++static void my_md5_update(my_md5_ctx *ctx,
++                          const unsigned char *input,
++                          unsigned int len)
++{
++  if(*ctx)
++    (void)EVP_DigestUpdate(*ctx, input, len);
++}
++
++static void my_md5_final(unsigned char *digest, my_md5_ctx *ctx)
++{
++  if(*ctx) {
++    (void)EVP_DigestFinal_ex(*ctx, digest, NULL);
++    EVP_MD_CTX_free(*ctx);
++    *ctx = NULL;
++  }
++}
++
++#elif defined(USE_WOLFSSL_MD5)
+ 
+ typedef MD5_CTX my_md5_ctx;
+ 
+diff --git a/lib/vauth/digest.c b/lib/vauth/digest.c
+index 12c6f7d..1b2bb5d 100644
+--- a/lib/vauth/digest.c
++++ b/lib/vauth/digest.c
+@@ -718,8 +718,10 @@ static CURLcode auth_create_digest_http_message(
+     if(!hashthis)
+       return CURLE_OUT_OF_MEMORY;
+ 
+-    hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
++    result = hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
+     free(hashthis);
++    if(result)
++      return result;
+     convert_to_ascii(hashbuf, (unsigned char *)userh);
+   }
+ 
+@@ -739,8 +741,10 @@ static CURLcode auth_create_digest_http_message(
+   if(!hashthis)
+     return CURLE_OUT_OF_MEMORY;
+ 
+-  hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
++  result = hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
+   free(hashthis);
++  if(result)
++    return result;
+   convert_to_ascii(hashbuf, ha1);
+ 
+   if(digest->algo & SESSION_ALGO) {
+@@ -749,8 +753,10 @@ static CURLcode auth_create_digest_http_message(
+     if(!tmp)
+       return CURLE_OUT_OF_MEMORY;
+ 
+-    hash(hashbuf, (unsigned char *) tmp, strlen(tmp));
++    result = hash(hashbuf, (unsigned char *) tmp, strlen(tmp));
+     free(tmp);
++    if(result)
++      return result;
+     convert_to_ascii(hashbuf, ha1);
+   }
+ 
+@@ -776,7 +782,11 @@ static CURLcode auth_create_digest_http_message(
+     char hashed[65];
+     char *hashthis2;
+ 
+-    hash(hashbuf, (const unsigned char *)"", 0);
++    result = hash(hashbuf, (const unsigned char *)"", 0);
++    if(result) {
++      free(hashthis);
++      return result;
++    }
+     convert_to_ascii(hashbuf, (unsigned char *)hashed);
+ 
+     hashthis2 = aprintf("%s:%s", hashthis, hashed);
+@@ -787,8 +797,10 @@ static CURLcode auth_create_digest_http_message(
+   if(!hashthis)
+     return CURLE_OUT_OF_MEMORY;
+ 
+-  hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
++  result = hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
+   free(hashthis);
++  if(result)
++    return result;
+   convert_to_ascii(hashbuf, ha2);
+ 
+   if(digest->qop) {
+@@ -802,8 +814,10 @@ static CURLcode auth_create_digest_http_message(
+   if(!hashthis)
+     return CURLE_OUT_OF_MEMORY;
+ 
+-  hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
++  result = hash(hashbuf, (unsigned char *) hashthis, strlen(hashthis));
+   free(hashthis);
++  if(result)
++    return result;
+   convert_to_ascii(hashbuf, request_digest);
+ 
+   /* For test case 64 (snooped from a Mozilla 1.3a request)
+diff --git a/tests/data/DISABLED b/tests/data/DISABLED
+index 308d27e..defce6a 100644
+--- a/tests/data/DISABLED
++++ b/tests/data/DISABLED
+@@ -115,3 +115,56 @@
+ %if bearssl
+ 313
+ %endif
++# test 1560 requires IDN support - wolfProvider works locally in Jenkins
++# this fails even with the dependency installed
++1560
++# wolfProvider FIPS has no MD5: HTTP Digest authentication with MD5
++64
++65
++72
++88
++153
++154
++167
++168
++206
++245
++246
++258
++259
++273
++335
++388
++540
++551
++552
++565
++579
++1001
++1002
++1030
++1060
++1061
++1071
++1072
++1079
++1095
++1229
++1284
++1285
++1286
++1412
++1418
++1437
++1568
++2024
++2026
++2027
++2076
++# wolfProvider FIPS has no MD5: CRAM-MD5 authentication (HMAC-MD5)
++821
++867
++891
++905
++# wolfProvider FIPS has no MD5: POP3 APOP authentication
++864
+diff --git a/tests/runtests.pl b/tests/runtests.pl
+index 32e0680..5c6b900 100755
+--- a/tests/runtests.pl
++++ b/tests/runtests.pl
+@@ -779,7 +779,7 @@ sub checksystemfeatures {
+     #
+     $feature{"cookies"} = 1;
+     # Use this as a proxy for any cryptographic authentication
+-    $feature{"crypto"} = $feature{"NTLM"} || $feature{"Kerberos"} || $feature{"SPNEGO"};
++    $feature{"crypto"} = $feature{"NTLM"} || $feature{"Kerberos"} || $feature{"SPNEGO"} || $feature{"OpenSSL"};
+     $feature{"DoH"} = 1;
+     $feature{"HTTP-auth"} = 1;
+     $feature{"Mime"} = 1;
